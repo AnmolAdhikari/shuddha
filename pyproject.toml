@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shuddha"
+dynamic = ["version"]
+description = "Clean Nepali text offline in one call: Preeti font to Unicode, romanized Nepali to Devanagari, broken vowel signs repaired, Nepali numbers. No API key, no model download, no dependencies."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Anmol Adhikari", email = "anmoladhikari03@gmail.com" }]
+keywords = [
+    "nepali", "nlp", "devanagari", "preeti", "unicode", "transliteration", "romanized-nepali", "text-cleaning",
+    "nepal", "indic", "pandas", "data-cleaning",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: Nepali",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+pandas = ["pandas>=1.5"]
+dev = ["pytest>=7", "build", "twine", "ruff", "pandas>=1.5"]
+
+[project.scripts]
+shuddha = "shuddha.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/AnmolAdhikari/shuddha"
+Issues = "https://github.com/AnmolAdhikari/shuddha/issues"
+Changelog = "https://github.com/AnmolAdhikari/shuddha/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/shuddha/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shuddha"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "benchmarks", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src/shuddha"]
+addopts = "-ra --doctest-modules"
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["UP007", "UP045"]
