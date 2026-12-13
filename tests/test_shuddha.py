@@ -208,3 +208,31 @@ def test_cli(capsys, tmp_path):
     o = tmp_path / "out.txt"
     main(["-f", str(f), "-o", str(o)])
     assert o.read_text(encoding="utf-8") == "नेपाल\nमेरो घर\n"
+
+
+# ------------------------------------------------------------------ English data is never transliterated
+@pytest.mark.parametrize("word", ["male", "female", "Mountain", "Valley", "Hill", "no", "yes", "green", "data",
+                                  "Grand Total", "Kathmandu Valley", "Rural", "Married", "N/A", "Ring road"])
+def test_english_labels_are_left_alone(word):
+    assert s.detect(word) != "preeti"
+    assert s.fix(word) == word or s.detect(word) == "roman"
+
+
+def test_english_category_column_is_unchanged():
+    pd = pytest.importorskip("pandas")
+    col = pd.Series(["male", "female", "Mountain", "Kathmandu", "Doctor", None, "no", "Teacher"])
+    out = s.fix(col)
+    assert out.iloc[:5].tolist() == col.iloc[:5].tolist() and out.iloc[6:].tolist() == col.iloc[6:].tolist()
+    assert s.audit(col)["would_change"] == 0
+    df = pd.DataFrame({"gender": ["male", "female"], "region": ["Hill", "Terai"]})
+    assert s.fix(df).equals(df)
+
+
+def test_single_words_are_converted_in_a_nepali_column():
+    pd = pytest.importorskip("pandas")
+    assert s.fix(pd.Series(["नेपाल", "Kathmandu", "g]kfn"])).tolist() == ["नेपाल", "काठमाडौं", "नेपाल"]
+
+
+def test_chat_detection_still_works():
+    assert s.detect("k xa") == "roman" and s.fix("k xa") == "के छ"
+    assert s.detect("no") == "english"
