@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import re
+from functools import lru_cache
 
 from . import _lexicon as lex
 
@@ -163,6 +164,7 @@ sorry thanks thank you okay ok wow lol omg please love miss same done good bad b
 _ENGLISHY = re.compile(r"(?:ed|tion|ck|ght|ph|ll)$|c(?!h)|q|[^aeiou]y$|w[^aeiouh]|^th[aeiou]")
 
 
+@lru_cache(maxsize=65536)
 def _best(w: str):
     best, best_score = None, math.inf
     for c, pen in _expand(w).items():

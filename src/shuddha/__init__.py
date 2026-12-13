@@ -17,7 +17,7 @@ from ._preeti import preeti_to_unicode, unicode_to_preeti
 from ._roman import roman_to_unicode
 from ._text import sentences, to_roman, words
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 __all__ = ["fix", "detect", "audit", "Fixed", "normalize", "fix_signs", "preeti_to_unicode", "unicode_to_preeti",
            "roman_to_unicode", "to_roman", "num_to_words", "words_to_num", "format_number", "to_western_digits",
            "to_devanagari_digits", "sentences", "words", "is_word", "__version__"]

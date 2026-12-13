@@ -8,13 +8,18 @@ from dataclasses import dataclass, field
 from . import _lexicon as lex
 from ._normalize import normalize
 from ._preeti import preeti_to_unicode
-from ._roman import LOAN, POST, SHORT, _expand, roman_to_unicode
+from ._roman import LOAN, POST, SHORT, _best, roman_to_unicode
 
 _DEV = re.compile(r"[ऀ-ॿ]")
 _LAT = re.compile(r"[A-Za-z]")
 _WORD_LAT = re.compile(r"[A-Za-z]+")
 # Preeti text uses punctuation keys inside words: g]kfn, x'G5, sfo{
 _PREETI_INNER = re.compile(r"[A-Za-z0-9][\]\['\";:{}|\\/?][A-Za-z0-9]|[A-Za-z][\]'\"{}]")
+# other signs of Preeti: a capital letter or digit inside a lowercase word (lzIff, dGqfno, x'G5)
+_PREETI_CASE = re.compile(r"[a-z][A-Z]|[A-Za-z][0-9]|[0-9][A-Za-z]")
+# a romanized word counts as Nepali only if it reads as a reasonably common Nepali word
+ROMAN_WORD_SCORE = 9.5      # in a sentence
+ROMAN_SINGLE_SCORE = 8.5    # a cell that is one word on its own: stricter, since "male" or "data" are English
 ENGLISH = set("""a about after all also am an and any are as at be because been but by can could day did do does
 for from get go good got had has have he her here him his how i if in into is it its just know like make me more
 my new no not now of on one only or other our out people said say see she so some than that the their them then
@@ -32,16 +37,17 @@ def _hit_rate(words: list[str]) -> float:
     return sum(lex.is_word(w) for w in words) / len(words)
 
 
-def _roman_rate(words: list[str]) -> float:
-    words = [w.lower() for w in words if len(w) >= 2]
+def _roman_rate(words: list[str], limit: float = ROMAN_WORD_SCORE) -> float:
+    words = [w.lower() for w in words if len(w) >= 2 or w.lower() in SHORT]
     if not words:
         return 0.0
     hits = 0
     for w in words:
         if w in LOAN or w in POST or w in SHORT:
             hits += 1
-        elif any(lex.is_word(c) for c in _expand(w)):
-            hits += 1
+        elif w not in ENGLISH:
+            best, score = _best(w)
+            hits += best is not None and score <= limit
     return hits / len(words)
 
 
@@ -66,16 +72,21 @@ def detect(text) -> str:
     eng = sum(w in ENGLISH for w in lower) / max(len(lower), 1)
     preeti_words = preeti_to_unicode(text).split()
     p_rate = _hit_rate([re.sub(r"[^ऀ-ॿ]", "", w) for w in preeti_words])
-    if _PREETI_INNER.search(text):
+    strong = bool(_PREETI_INNER.search(text) or _PREETI_CASE.search(text))
+    if strong:
         p_rate += 0.25
-    r_rate = _roman_rate(latin_words) if eng < 0.5 else 0.0
-    if p_rate >= 0.5 and p_rate >= r_rate:
+    limit = ROMAN_SINGLE_SCORE if len(latin_words) == 1 else ROMAN_WORD_SCORE
+    r_rate = _roman_rate(latin_words, limit) if eng < 0.5 else 0.0
+    if strong and p_rate >= 0.5 and p_rate >= r_rate:
+        return "preeti"
+    # plain lowercase Latin that also reads as Preeti ("no" -> लय): only with several words and a clear margin
+    if not strong and len(latin_words) >= 2 and p_rate >= 0.8 and p_rate > r_rate + 0.2:
         return "preeti"
     if eng >= 0.34 and eng >= r_rate - 0.2:
         return "english"
-    if r_rate >= 0.5:
+    if r_rate >= 0.6:
         return "roman"
-    return "english" if eng > 0 else ("preeti" if p_rate > r_rate else "roman")
+    return "english"                                   # Latin text that reads as nothing Nepali is left alone
 
 
 @dataclass
@@ -137,17 +148,7 @@ def fix(data, *, roman: bool = True, preeti: bool = True, digits: str | None = N
                 out[c] = fix(out[c], **kw)
         return out
     if pd is not None and isinstance(data, pd.Series):
-        cache: dict = {}
-        recs = []
-        for v in data.tolist():
-            key = v if isinstance(v, str) else None
-            if key is not None and key in cache:
-                recs.append(cache[key])
-                continue
-            r = _fix_one(v, **kw) if isinstance(v, str) else Fixed(v, v, "empty")
-            if key is not None:
-                cache[key] = r
-            recs.append(r)
+        recs = _fix_column(data.tolist(), kw)
         if explain:
             return pd.DataFrame({"original": [r.original for r in recs], "fixed": [r.text for r in recs],
                                  "kind": [r.kind for r in recs],
@@ -163,6 +164,28 @@ def fix(data, *, roman: bool = True, preeti: bool = True, digits: str | None = N
     return r if explain else r.text
 
 
+def _fix_column(values: list, kw: dict) -> list:
+    """Fix a column. Single Latin words ("male", "Mountain", "Kathmandu") are only written in Devanagari when the
+    column also holds Nepali text; in an English or category column they are left exactly as they are."""
+    uniq = {v for v in values if isinstance(v, str)}
+    kinds = {v: detect(v) for v in uniq}
+    nepali_column = any(k in ("unicode", "preeti", "mixed") for k in kinds.values())
+    cache: dict = {}
+    recs = []
+    for v in values:
+        if not isinstance(v, str):
+            recs.append(Fixed(v, v, "empty"))
+            continue
+        if v not in cache:
+            one_word = len(_WORD_LAT.findall(v)) < 2
+            if kinds[v] == "roman" and one_word and not nepali_column:
+                cache[v] = Fixed(v, v, "roman")
+            else:
+                cache[v] = _fix_one(v, **kw)
+        recs.append(cache[v])
+    return recs
+
+
 def audit(data) -> dict:
     """Count what a column holds: how many cells are Unicode, Preeti, romanized, English, mixed or empty, and how
     many fix() would change. Returns a dict with counts and a few examples of each kind."""
@@ -170,8 +193,8 @@ def audit(data) -> dict:
     kinds = Counter()
     examples: dict[str, list] = {}
     changed = 0
-    for v in values:
-        r = _fix_one(v, roman=True, preeti=True, digits=None, keep=()) if isinstance(v, str) else Fixed(v, v, "empty")
+    for r in _fix_column(values, dict(roman=True, preeti=True, digits=None, keep=())):
+        v = r.original
         kinds[r.kind] += 1
         if r.changed:
             changed += 1
