@@ -9,7 +9,7 @@ description = "Clean Nepali text offline in one call: Preeti font to Unicode, ro
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [{ name = "Anmol Adhikari", email = "anmoladhikari03@gmail.com" }]
 keywords = [
     "nepali", "nlp", "devanagari", "preeti", "unicode", "transliteration", "romanized-nepali", "text-cleaning",
@@ -23,7 +23,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -60,7 +59,7 @@ addopts = "-ra --doctest-modules"
 
 [tool.ruff]
 line-length = 120
-target-version = "py39"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
