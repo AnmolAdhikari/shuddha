@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- **Fix:** English values are no longer turned into Devanagari. Single English words such as "male", "female" or
+  "Mountain" used to be read as romanized Nepali, and short words such as "no" as Preeti, so `fix()` on a whole
+  DataFrame could change category columns. Now Latin text that does not read as common Nepali is left alone, and a
+  one-word value is only transliterated when its column also holds Nepali text.
+- Preeti is only detected from Preeti-specific signs (punctuation or capitals inside a word) or several matching words.
+- Benchmarks unchanged: 3.7% character errors on the held-out romanized sentences.
+
 ## 0.1.0
 
 First release.
